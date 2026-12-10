@@ -75,11 +75,15 @@ class Route extends Component
             ->withClaim(TokenHelper::CLAIM_CSRF, Craft::$app->getRequest()->getCsrfToken())
             ->withClaim(self::CLAIM_ROUTE, serialize($action));
 
+        // The builder is immutable; keep the returned instance
         if ($identity && $identity->getId()) {
-            $builder->relatedTo($identity->getId());
+            $builder = $builder->relatedTo((string)$identity->getId());
         }
 
-        return $builder->getToken(Jwt::getInstance()->getSettings()->getSigner(), TokenHelper::getSignatureKey($identity));
+        return $builder->getToken(
+            Jwt::getInstance()->getSettings()->getSigner(),
+            TokenHelper::getSignatureKey($identity, Jwt::getInstance()->getSettings()->algorithm)
+        );
     }
 
     /**
@@ -100,7 +104,15 @@ class Route extends Component
             Craft::$app->getUser()->setIdentity($identity);
         }
 
-        return unserialize($token->claims()->get(static::CLAIM_ROUTE));
+        $route = $token->claims()->get(static::CLAIM_ROUTE);
+        if (!is_string($route)) {
+            return false;
+        }
+
+        // Routes are strings or arrays; never instantiate objects from a token
+        $route = unserialize($route, ['allowed_classes' => false]);
+
+        return is_string($route) || is_array($route) ? $route : false;
     }
 
     /**

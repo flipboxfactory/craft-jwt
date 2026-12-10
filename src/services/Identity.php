@@ -58,7 +58,10 @@ class Identity extends Component
             ->canOnlyBeUsedAfter($now)
             ->expiresAt($this->resolveTokenExpiration($now, $expiration))
             ->withClaim(TokenHelper::CLAIM_CSRF, Craft::$app->getRequest()->getCsrfToken())
-            ->getToken(Jwt::getInstance()->getSettings()->getSigner(), TokenHelper::getSignatureKey($identity));
+            ->getToken(
+                Jwt::getInstance()->getSettings()->getSigner(),
+                TokenHelper::getSignatureKey($identity, Jwt::getInstance()->getSettings()->algorithm)
+            );
     }
 
     /**

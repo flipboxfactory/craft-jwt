@@ -21,6 +21,7 @@ use Lcobucci\JWT\Validation\Constraint\PermittedFor;
 use Lcobucci\JWT\Validation\Constraint\SignedWith;
 use Lcobucci\JWT\Validation\Constraint\StrictValidAt;
 use Lcobucci\JWT\Validation\Validator;
+use yii\base\InvalidConfigException;
 use yii\web\IdentityInterface;
 
 /**
@@ -66,20 +67,41 @@ class TokenHelper
     }
 
     /**
-     * @param IdentityInterface|null $identity
-     * @return Key
+     * Minimum HMAC key length, in bytes, per algorithm (lcobucci/jwt 5 rejects anything shorter)
      */
-    public static function getSignatureKey(IdentityInterface|null $identity = null): Key
+    const MINIMUM_KEY_BYTES = [
+        'HS256' => 32,
+        'HS384' => 48,
+        'HS512' => 64,
+    ];
+
+    /**
+     * @param IdentityInterface|null $identity
+     * @param string|null $algorithm the signing algorithm (ex: 'HS512').  When the key is shorter than the
+     * algorithm requires, a key of sufficient length is derived from it.
+     * @return Key
+     * @throws InvalidConfigException if no signing key is configured
+     */
+    public static function getSignatureKey(IdentityInterface|null $identity = null, string|null $algorithm = null): Key
     {
         $result = Jwt::getInstance()->getSettings()->getKey();
 
-        if ($identity === null) {
-            return InMemory::plainText($result);
+        if ($result === '') {
+            throw new InvalidConfigException(
+                "JWT tokens cannot be signed without a key. Set the Craft security key or the plugin's `key` setting."
+            );
         }
 
-        return InMemory::plainText(
-            $result . '.' . ($identity instanceof User ? $identity->uid : $identity->getId())
-        );
+        if ($identity !== null) {
+            $result .= '.' . ($identity instanceof User ? $identity->uid : $identity->getId());
+        }
+
+        // Keys long enough for the algorithm are used as is, so existing tokens remain valid
+        if ($algorithm !== null && strlen($result) < (self::MINIMUM_KEY_BYTES[$algorithm] ?? 0)) {
+            $result = hash_hkdf('sha512', $result, 64, 'flipboxfactory/craft-jwt');
+        }
+
+        return InMemory::plainText($result);
     }
 
     /**
@@ -137,7 +159,7 @@ class TokenHelper
                     $token,
                     new SignedWith(
                         Jwt::getInstance()->getSettings()->resolveSigner($token->headers()->get('alg')),
-                        TokenHelper::getSignatureKey($identity)
+                        TokenHelper::getSignatureKey($identity, $token->headers()->get('alg'))
                     )
                 )
             ) {

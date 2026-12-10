@@ -1,10 +1,11 @@
 {
   "name": "flipboxfactory/craft-jwt",
   "description": "JWT Authorization",
-  "version": "5.0.1",
+  "version": "5.0.2",
   "type": "craft-plugin",
   "require": {
     "craftcms/cms": "^5.0",
+    "lcobucci/clock": "^3.0",
     "lcobucci/jwt": "^3.4 || ^4.0 || ^5.0"
   },
   "require-dev": {
