@@ -9,6 +9,7 @@
 namespace flipbox\craft\jwt\models;
 
 use Craft;
+use craft\base\Model;
 use craft\helpers\ConfigHelper;
 use craft\helpers\UrlHelper;
 use Lcobucci\JWT\Signer;
@@ -16,7 +17,6 @@ use Lcobucci\JWT\Signer\Hmac\Sha256;
 use Lcobucci\JWT\Signer\Hmac\Sha384;
 use Lcobucci\JWT\Signer\Hmac\Sha512;
 use yii\base\InvalidArgumentException;
-use yii\base\Model;
 
 /**
  * @author Flipbox Factory <hello@flipboxfactory.com>
@@ -130,7 +130,7 @@ class Settings extends Model
      * @param string|null $issuer
      * @return $this
      */
-    public function setIssuer(string $issuer = null)
+    public function setIssuer(?string $issuer = null)
     {
         $this->issuer = $issuer;
         return $this;
@@ -293,7 +293,7 @@ class Settings extends Model
      *
      * @deprecated
      */
-    public function setSelfConsumableAudience(string $audience = null)
+    public function setSelfConsumableAudience(?string $audience = null)
     {
         Craft::$app->getDeprecator()->log(
             self::class . '::setSelfConsumableAudience',
@@ -306,7 +306,7 @@ class Settings extends Model
      * @param string|null $audience
      * @return $this
      */
-    public function setIdentityAudience(string $audience = null)
+    public function setIdentityAudience(?string $audience = null)
     {
         $this->identityAudience = $audience;
         return $this;
@@ -371,7 +371,7 @@ class Settings extends Model
      * @param string|null $audience
      * @return $this
      */
-    public function setRouteAudience(string $audience = null)
+    public function setRouteAudience(?string $audience = null)
     {
         $this->routeAudience = $audience;
         return $this;

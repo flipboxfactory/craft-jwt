@@ -21,7 +21,7 @@ class RouteController extends Controller
     /**
      * @inheritdoc
      */
-    protected $allowAnonymous = ['index'];
+    protected array|bool|int $allowAnonymous = ['index'];
 
     /**
      * @param string|null $jwt
@@ -29,7 +29,7 @@ class RouteController extends Controller
      * @throws \yii\base\InvalidConfigException
      * @throws \yii\web\BadRequestHttpException
      */
-    public function actionIndex(string $jwt = null)
+    public function actionIndex(?string $jwt = null)
     {
         $jwt = $jwt ?? Craft::$app->getRequest()->getRequiredParam('jwt');
 

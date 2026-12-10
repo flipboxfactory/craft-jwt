@@ -95,7 +95,7 @@ class JwtHttpBearerAuth extends AuthMethod
      *
      * @deprecated
      */
-    protected function canLogin(IdentityInterface $identity = null): bool
+    protected function canLogin(?IdentityInterface $identity = null): bool
     {
         return $this->validIdentity($identity);
     }
@@ -104,7 +104,7 @@ class JwtHttpBearerAuth extends AuthMethod
      * @param IdentityInterface $identity
      * @return bool
      */
-    protected function validIdentity(IdentityInterface $identity = null): bool
+    protected function validIdentity(?IdentityInterface $identity = null): bool
     {
         if ($identity === null || empty($identity->getId())) {
             return false;

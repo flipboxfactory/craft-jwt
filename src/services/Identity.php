@@ -13,7 +13,8 @@ use craft\elements\User;
 use flipbox\craft\jwt\Jwt;
 use flipbox\craft\jwt\helpers\TokenHelper;
 use flipbox\craft\jwt\helpers\UserHelper;
-use Lcobucci\JWT\Token;
+use flipbox\craft\jwt\StringableToken;
+use Lcobucci\JWT\UnencryptedToken;
 use yii\base\Component;
 use yii\web\IdentityInterface;
 
@@ -29,29 +30,39 @@ class Identity extends Component
      * @param string $user
      * @param string|null $audience
      * @param int|null $expiration
-     * @return Token|null
+     * @return StringableToken
      * @throws \craft\errors\SiteNotFoundException
      * @throws \yii\base\InvalidConfigException
      */
     public function issue(
         $user = 'CURRENT_USER',
-        string $audience = null,
-        int $expiration = null
-    ) {
+        ?string $audience = null,
+        ?int $expiration = null
+    ): StringableToken {
         if (null === ($identity = UserHelper::resolveUser($user))) {
             $identity = new User();
         }
 
-        return Jwt::getInstance()->getBuilder()
-            ->setIssuer(Jwt::getInstance()->getSettings()->getIssuer())
-            ->setAudience($this->resolveAudience($audience))
-            ->setId($identity->getId(), true)
-            ->setIssuedAt(time())
-            ->setNotBefore(time())
-            ->setExpiration($this->resolveTokenExpiration($expiration))
-            ->set(TokenHelper::CLAIM_CSRF, Craft::$app->getRequest()->getCsrfToken())
-            ->sign(Jwt::getInstance()->getSettings()->getSigner(), TokenHelper::getSignatureKey($identity))
-            ->getToken();
+        $now = new \DateTimeImmutable('@' . time());
+
+        $builder = Jwt::getInstance()->getBuilder()
+            ->issuedBy(Jwt::getInstance()->getSettings()->getIssuer())
+            ->permittedFor($this->resolveAudience($audience))
+            ->issuedAt($now)
+            ->canOnlyBeUsedAfter($now)
+            ->expiresAt(new \DateTimeImmutable('@' . $this->resolveTokenExpiration($expiration)))
+            ->withClaim(TokenHelper::CLAIM_CSRF, Craft::$app->getRequest()->getCsrfToken());
+
+        if (null !== ($id = $identity->getId())) {
+            $builder = $builder->identifiedBy((string)$id);
+        }
+
+        return new StringableToken(
+            $builder->getToken(
+                Jwt::getInstance()->getSettings()->getSigner(),
+                TokenHelper::getSigningKey($identity, TokenHelper::PURPOSE_IDENTITY)
+            )
+        );
     }
 
     /**
@@ -73,10 +84,10 @@ class Identity extends Component
      * @param $token
      * @param bool $validate
      * @param bool $verify
-     * @return Token|null
+     * @return UnencryptedToken|null
      * @throws \craft\errors\SiteNotFoundException
      */
-    public function parse(string $token, bool $validate = true, bool $verify = true)
+    public function parse(string $token, bool $validate = true, bool $verify = true): ?UnencryptedToken
     {
         if (null === ($token = TokenHelper::parse($token, $validate))) {
             return null;
@@ -90,29 +101,29 @@ class Identity extends Component
     }
 
     /**
-     * @param Token $token
+     * @param UnencryptedToken $token
      * @return bool
      * @throws \craft\errors\SiteNotFoundException
      */
-    public function verifyToken(Token $token): bool
+    public function verifyToken(UnencryptedToken $token): bool
     {
-        if (null === ($identity = UserHelper::resolveUser($token->getClaim(TokenHelper::CLAIM_IDENTITY)))) {
+        if (null === ($identity = UserHelper::resolveUser($token->claims()->get(TokenHelper::CLAIM_IDENTITY)))) {
             $identity = new User();
         }
 
         return TokenHelper::verifyTokenCsrfClaim($token) &&
             TokenHelper::verifyIssuer($token, Jwt::getInstance()->getSettings()->getIdentityIssuers()) &&
             TokenHelper::verifyAudience($token) &&
-            TokenHelper::verifyTokenSignature($token, $identity);
+            TokenHelper::verifyTokenSignature($token, $identity, TokenHelper::PURPOSE_IDENTITY);
     }
 
     /**
-     * @param Token $token
+     * @param UnencryptedToken $token
      * @return null|IdentityInterface
      */
-    private function tokenIdentity(Token $token)
+    private function tokenIdentity(UnencryptedToken $token)
     {
-        return UserHelper::resolveUser($token->getClaim(TokenHelper::CLAIM_IDENTITY));
+        return UserHelper::resolveUser($token->claims()->get(TokenHelper::CLAIM_IDENTITY));
     }
 
     /**
@@ -120,7 +131,7 @@ class Identity extends Component
      * @return string
      * @throws \craft\errors\SiteNotFoundException
      */
-    private function resolveAudience(string $audience = null): string
+    private function resolveAudience(?string $audience = null): string
     {
         if ($audience === null) {
             $audience = Jwt::getInstance()->getSettings()->getIdentityAudience();
@@ -134,7 +145,7 @@ class Identity extends Component
      * @return int
      * @throws \yii\base\InvalidConfigException
      */
-    private function resolveTokenExpiration(int $expiration = null): int
+    private function resolveTokenExpiration(?int $expiration = null): int
     {
         if ($expiration === null) {
             $expiration = Jwt::getInstance()->getSettings()->getIdentityTokenDuration();

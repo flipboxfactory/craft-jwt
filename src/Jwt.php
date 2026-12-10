@@ -12,13 +12,16 @@ use Craft;
 use craft\base\Plugin;
 use craft\web\twig\variables\CraftVariable;
 use flipbox\craft\jwt\models\Settings as SettingsModel;
+use flipbox\craft\jwt\helpers\Clock;
 use Lcobucci\JWT\Builder;
-use Lcobucci\JWT\Claim\Factory as ClaimFactory;
+use Lcobucci\JWT\Encoding\ChainedFormatter;
+use Lcobucci\JWT\Encoding\JoseEncoder;
 use Lcobucci\JWT\Parser;
-use Lcobucci\JWT\Parsing\Decoder;
-use Lcobucci\JWT\Parsing\Encoder;
 use Lcobucci\JWT\Token;
-use Lcobucci\JWT\ValidationData;
+use Lcobucci\JWT\Token\Builder as TokenBuilder;
+use Lcobucci\JWT\Token\Parser as TokenParser;
+use Lcobucci\JWT\Validation\Constraint\LooseValidAt;
+use Lcobucci\JWT\Validation\Validator;
 use yii\base\Event;
 use yii\log\Logger;
 
@@ -116,49 +119,43 @@ class Jwt extends Plugin
      *******************************************/
 
     /**
-     * @param Encoder|null $encoder
-     * @param ClaimFactory|null $claimFactory
+     * A new (immutable) token builder.  Dates are encoded as integer unix timestamps.
      *
-     * @see [[Lcobucci\JWT\Builder::__construct()]]
      * @return Builder
      */
-    public function getBuilder(Encoder $encoder = null, ClaimFactory $claimFactory = null): Builder
+    public function getBuilder(): Builder
     {
-        return new Builder($encoder, $claimFactory);
+        return new TokenBuilder(new JoseEncoder(), ChainedFormatter::withUnixTimestampDates());
     }
 
     /**
-     * @param Decoder|null $decoder
-     * @param ClaimFactory|null $claimFactory
-     *
-     * @see [[Lcobucci\JWT\Parser::__construct()]]
      * @return Parser
      */
-    public function getParser(Decoder $decoder = null, ClaimFactory $claimFactory = null): Parser
+    public function getParser(): Parser
     {
-        return new Parser($decoder, $claimFactory);
+        return new TokenParser(new JoseEncoder());
     }
 
     /**
-     * @param int|null $currentTime
-     *
-     * @see [[Lcobucci\JWT\ValidationData::__construct()]]
-     * @return ValidationData
+     * @return Validator
      */
-    public function getValidationData(int $currentTime = null): ValidationData
+    public function getValidator(): Validator
     {
-        return new ValidationData($currentTime);
+        return new Validator();
     }
 
     /**
+     * Validate the token's time based claims (iat, nbf, exp).
+     *
      * @param Token $token
-     * @param int|null $currentTime
+     * @param int|null $currentTime unix timestamp to validate against; defaults to now
      * @return bool
      */
-    public function validateToken(Token $token, int $currentTime = null): bool
+    public function validateToken(Token $token, ?int $currentTime = null): bool
     {
-        return $token->validate(
-            $this->getValidationData($currentTime)
+        return $this->getValidator()->validate(
+            $token,
+            new LooseValidAt(new Clock($currentTime))
         );
     }
 
@@ -174,7 +171,7 @@ class Jwt extends Plugin
      * @param bool $audit flag as an audit message.
      * @return string
      */
-    protected static function loggerCategory(string $category = null, bool $audit = false): string
+    protected static function loggerCategory(?string $category = null, bool $audit = false): string
     {
         /** @noinspection PhpUndefinedFieldInspection */
         $prefix = static::$category ? (static::$category . ($audit ? ':audit' : '')) : '';

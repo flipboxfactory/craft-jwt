@@ -20,7 +20,7 @@ The life of a JWT is defined upon creation and
 To learn more about JWT visit [JWT.IO](https://jwt.io/introduction/)
 
 ## Requirements
-This plugin requires Craft CMS 3.0 or later.
+This plugin requires Craft CMS 5.0 or later and PHP 8.2 or later.  For Craft 3, use the 1.x releases.
 
 ## Installation
 
@@ -104,7 +104,30 @@ easily decoded and viewed using tools such as [jwt.io](https://jwt.io).  It is i
 in a token.  The Craft '[security key](https://docs.craftcms.com/v3/installation.html#step-3-set-a-security-key)' is used to sign each token; ensuring the contents have not been
 tampered with.
 
-A token is valid for 
+### Token lifetime
+A token is valid until it expires.  By default:
+* **Identity** tokens last as long as Craft's [`userSessionDuration`](https://craftcms.com/docs/5.x/reference/config/general.html#usersessionduration) (1 hour by default), or 24 hours if that is set to `0`.
+* **Route** tokens last 24 hours.
+
+Override this per token with the `$expiration` argument (in seconds), or site-wide with the `identityTokenDuration` and `routeTokenDuration` settings.
+
+### Tokens are bearer credentials
+This applies to **both** identity and route tokens.  On `GET`, `HEAD` and `OPTIONS` requests, anyone who has a token can
+use it until it expires, from any browser or device and without logging in:
+* A **route** token link (always a `GET`) works for whoever has it.  This is what makes route tokens suitable for sharing
+  downloads or pages, but a forwarded or leaked link works too.  When a route token is issued on behalf of a user, the
+  person using the link acts **as that user** for that action.
+* A leaked **identity** token can be used for `GET` requests to any endpoint protected by `JwtHttpBearerAuth`, as that user.
+
+Keep durations short for sensitive actions, and avoid putting identity tokens in URLs or logs.
+
+### Unsafe requests are tied to the issuing browser
+Each token carries the CSRF token of the browser session that issued it.  On `POST`, `PUT`, `PATCH` and `DELETE` requests
+(any request Craft applies CSRF validation to), a token is only accepted from that same browser session.  In practice this
+affects identity tokens used with `JwtHttpBearerAuth`, since route links are `GET` requests.  Identity tokens therefore
+suit a site calling its own API from the browser (see the
+[Self-Consumable API](#self-consumable-api-hybrid-api---calling-your-own-api) example), but not other clients such as
+mobile apps, other servers or command-line tools, which get a `401` on those requests.
 
 ## Contributing
 Please see [CONTRIBUTING](https://github.com/flipboxfactory/craft-jwt/blob/master/CONTRIBUTING.md) for details.
