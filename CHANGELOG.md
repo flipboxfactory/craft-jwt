@@ -3,13 +3,11 @@ Changelog
 
 ## 5.0.2 - 2026-12-10
 ### Fixed
-- Fatal error validating tokens when `lcobucci/clock` isn't installed (lcobucci/jwt 5 no longer requires it); it is now a declared dependency.
-- Route tokens issued on behalf of a user lost their `sub` claim under lcobucci/jwt 5's immutable builder.
-- Fatal error signing tokens with lcobucci/jwt 5 when the key is shorter than the algorithm requires (ex: route tokens without a user and a 32 character security key with HS512). A key of sufficient length is now derived; keys that were already long enough are unchanged, so existing tokens remain valid.
-- Issuing a token without a configured key now throws an `InvalidConfigException` instead of signing with a guessable key.
-
-### Security
-- Route claims are unserialized with `allowed_classes => false`, so a token can never instantiate PHP objects.
+- Fatal error validating tokens with lcobucci/jwt 5 because `lcobucci/clock` was not a declared dependency
+- Route tokens issued on behalf of a user were missing the `sub` claim with lcobucci/jwt 5
+- Fatal error signing tokens with lcobucci/jwt 5 when the key is shorter than the algorithm requires (ex: route tokens without a user)
+- Issuing a token without a configured key now throws an exception instead of signing with a guessable key
+- Route claims can no longer unserialize PHP objects
 
 ## 5.0.1 - 2025-11-10
 ### Fixed
