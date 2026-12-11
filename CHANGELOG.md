@@ -1,7 +1,7 @@
 Changelog
 =========
 
-## 5.0.2 - Unreleased
+## 5.0.2 - 2026-12-10
 ### Fixed
 - Fatal error validating tokens when `lcobucci/clock` isn't installed (lcobucci/jwt 5 no longer requires it); it is now a declared dependency.
 - Route tokens issued on behalf of a user lost their `sub` claim under lcobucci/jwt 5's immutable builder.
