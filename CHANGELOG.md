@@ -1,10 +1,35 @@
 Changelog
 =========
 
+## 5.0.2 - 2026-12-10
+### Fixed
+- Fatal error validating tokens with lcobucci/jwt 5 because `lcobucci/clock` was not a declared dependency
+- Route tokens issued on behalf of a user were missing the `sub` claim with lcobucci/jwt 5
+- Fatal error signing tokens with lcobucci/jwt 5 when the key is shorter than the algorithm requires (ex: route tokens without a user)
+- Issuing a token without a configured key now throws an exception instead of signing with a guessable key
+- Route claims can no longer unserialize PHP objects
+
+## 5.0.1 - 2025-11-10
+### Fixed
+- Throwing an exception if an identity token is requested without being logged in
+- Setting model typings
+
+## 5.0.0 - 2025-10-30
+### Added
+- Support for Craft v5
+
+### Changed
+- Updated underlying JWT package
+- Removed `JWT::getValidationData` as the underlying package no longer supports it
+- Removed `JWT::validateToken` as the underlying validation has changed
+- Getting a token via twig now requires `toString()` Ex: `{{ craft.jwt.identity.issue.toString() }}`
+
+### Removed
+- Deprecated `SelfConsumable` service
+
 ## 1.1.0 - 2022-01-14
 ### Added
 - JWT filter can accommodate various header patterns.
-
 
 ## 1.0.1 - 2019-10-15
 ### Fixed
